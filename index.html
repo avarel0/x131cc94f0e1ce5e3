@@ -85,7 +85,7 @@
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = innerWidth; H = innerHeight; S = Math.min(W, H);
     out.width = W * dpr; out.height = H * dpr;
-    const targetCols = W < 520 ? 72 : W < 1000 ? 110 : 150;
+    const targetCols = W < 520 ? 86 : W < 1000 ? 110 : 150;
     octx.setTransform(1, 0, 0, 1, 0, 0);
     octx.font = `100px ${MONO}`;
     const ratio = octx.measureText("M").width / 100;
@@ -97,12 +97,18 @@
       g.setTransform(1 / cw, 0, 0, 1 / chh, 0, 0); // dibujar en px de pantalla
     }
     PS = cw * 0.5;
-    R = S * 0.17;
-    mx = W / 2; my = H * 0.34;
-    hx = W / 2; hy = H * 0.58;
-    hs = S * 0.014;
-    buildMoon();
+    R = Math.min(W * 0.27, H * 0.17);
+    hs = Math.min(W, H * 0.75) * 0.014;
     buildText();
+    // centrar luna + texto en la pantalla
+    const gap = Math.max(chh * 3, S * 0.06);
+    const blockH = 2 * R + gap + textLines.height;
+    const top = Math.max(H * 0.06, (H - blockH) / 2 - H * 0.03);
+    mx = W / 2; my = top + R;
+    hx = W / 2; hy = Math.min(H * 0.58, my + R * 1.6);
+    let y = my + R + gap;
+    for (const ln of textLines) { ln.y = y; y += textLines.lineH; }
+    buildMoon();
     stars = Array.from({ length: Math.round(cols * rows / 70) }, () => ({
       x: Math.random() * W, y: Math.random() * H * 0.95,
       a: rand(0.25, 0.95), sp: rand(0.6, 2.4), ph: rand(0, 6.28), big: Math.random() < 0.12
@@ -129,31 +135,33 @@
 
   // Texto rasterizado en grande para que se lea en caracteres
   function buildText() {
-    const maxW = W * 0.9;
-    let size = chh * 9;
+    const maxW = W * 0.92, maxH = H * 0.42, TRACK = 0.07;
+    const layouts = [[TEXT], ["Te quiero", "mucho"], ["Te", "quiero", "mucho"]];
+    const widthAt = (line, size) => { mctx.font = `${size}px ${DISPLAY}`; return mctx.measureText(line).width + size * TRACK * (line.length - 1); };
+    let best = null;
+    for (const lines of layouts) {
+      const widest = Math.max(...lines.map(l => widthAt(l, 100)));
+      const size = Math.min(chh * 12, (maxW / widest) * 100, maxH / (lines.length * 1.05));
+      if (!best || size > best.size) best = { lines, size };
+      if (size >= chh * 8) { best = { lines, size }; break; }
+    }
+    const { lines, size } = best;
     mctx.font = `${size}px ${DISPLAY}`;
-    let lines = [TEXT];
-    if (mctx.measureText(TEXT).width > maxW) lines = ["Te quiero", "mucho"];
-    const widest = Math.max(...lines.map(l => mctx.measureText(l).width));
-    if (widest > maxW) size *= maxW / widest;
-    size = Math.max(size, chh * 6);
-    mctx.font = `${size}px ${DISPLAY}`;
-    let y = my + R + Math.max(chh * 3, S * 0.07);
     let idx = 0;
     textLines = lines.map(line => {
-      const w = mctx.measureText(line).width;
-      let x = W / 2 - w / 2;
+      let x = W / 2 - widthAt(line, size) / 2;
+      mctx.font = `${size}px ${DISPLAY}`;
       const letters = [...line].map(ch => {
         const l = { ch, x, i: idx++ };
-        x += mctx.measureText(ch).width;
+        x += mctx.measureText(ch).width + size * TRACK;
         return l;
       });
       idx++; // pausa entre líneas
-      const ln = { y, letters };
-      y += size * 1.05;
-      return ln;
+      return { y: 0, letters };
     });
     textLines.font = `${size}px ${DISPLAY}`;
+    textLines.lineH = size * 1.05;
+    textLines.height = size * (lines.length * 1.05 - 0.25);
   }
 
   const sampleCrescent = () => { for (;;) { const u = rand(-1, 1), v = rand(-1, 1); if (inCrescent(u, v)) return { u, v }; } };
