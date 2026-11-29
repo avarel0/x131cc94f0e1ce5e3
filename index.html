@@ -6,102 +6,65 @@
 <title>Te quiero mucho</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Quicksand:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@400;700&display=swap">
 <style>
-  /* Layout: una sola escena nocturna a pantalla completa; canvas de cielo + canvas de partículas + texto encima */
   :root {
-    --sky-top: #05071a;
-    --sky-bottom: #1b1238;
-    --moon: #f7efd2;
-    --rose: #ff5c8a;
+    --bg: #04050d;
     --text: #fbeff3;
-    --muted: rgba(251, 239, 243, 0.62);
-    --font-script: "Great Vibes", "Brush Script MT", cursive;
-    --font-ui: "Quicksand", system-ui, sans-serif;
+    --muted: #9a8fb0;
+    --rose: #ff5c8a;
+    --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
     color-scheme: dark;
   }
   html, body { height: 100%; }
-  body {
-    margin: 0;
-    overflow: hidden;
-    background: var(--sky-top);
-    color: var(--text);
-    font-family: var(--font-ui);
-    -webkit-tap-highlight-color: transparent;
-  }
+  body { margin: 0; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--mono); -webkit-tap-highlight-color: transparent; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-  #sky { background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 100%); }
-
-  .message {
-    position: fixed;
-    left: 0; right: 0;
-    padding-left: max(16px, env(safe-area-inset-left, 0px));
-    padding-right: max(16px, env(safe-area-inset-right, 0px));
-    text-align: center;
-    font-family: var(--font-script);
-    font-weight: 400;
-    font-size: clamp(2.8rem, 12vw, 5.6rem);
-    line-height: 1.1;
-    margin: 0;
-    text-wrap: balance;
-    pointer-events: none;
-    text-shadow: 0 0 18px rgba(255, 92, 138, 0.55), 0 0 42px rgba(247, 239, 210, 0.25);
-  }
-  .message span {
-    display: inline-block;
-    opacity: 0;
-    filter: blur(8px);
-    transform: translateY(14px);
-    transition: opacity 1.1s ease, filter 1.1s ease, transform 1.1s cubic-bezier(.2,.7,.2,1);
-    white-space: pre;
-  }
-  .message span.on { opacity: 1; filter: blur(0); transform: none; }
-
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .replay {
-    position: fixed;
-    left: 50%;
-    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    position: fixed; left: 50%;
+    bottom: calc(22px + env(safe-area-inset-bottom, 0px));
     transform: translateX(-50%);
-    font-family: var(--font-ui);
-    font-size: 0.95rem;
-    letter-spacing: 0.04em;
-    color: var(--muted);
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 999px;
-    padding: 10px 22px;
-    cursor: pointer;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 1.2s ease, color .2s, background .2s;
+    font: 400 0.9rem/1 var(--mono);
+    color: var(--muted); background: none; border: 0; padding: 10px 14px;
+    cursor: pointer; opacity: 0; pointer-events: none;
+    transition: opacity 1.2s ease, color .2s;
+    white-space: nowrap;
   }
   .replay.show { opacity: 1; pointer-events: auto; }
-  .replay:hover { color: var(--text); background: rgba(255, 255, 255, 0.12); }
-  .replay:focus-visible { outline: 2px solid var(--rose); outline-offset: 3px; }
+  .replay:hover { color: var(--rose); }
+  .replay:focus-visible { outline: 1px dashed var(--rose); outline-offset: 2px; }
 </style>
-
 </head>
 <body>
-<canvas id="sky" aria-hidden="true"></canvas>
-<canvas id="fx" aria-hidden="true"></canvas>
-<h1 class="message" id="msg" aria-label="Te quiero mucho"></h1>
-<button class="replay" id="replay" type="button">Ver de nuevo ♡</button>
+<canvas id="out" aria-hidden="true"></canvas>
+<h1 class="sr">Te quiero mucho</h1>
+<button class="replay" id="replay" type="button">[ ver de nuevo &lt;3 ]</button>
 
 <script>
 (() => {
   const TEXT = "Te quiero mucho";
-  const sky = document.getElementById("sky"), sctx = sky.getContext("2d");
-  const fx = document.getElementById("fx"), ctx = fx.getContext("2d");
-  const msg = document.getElementById("msg");
+  const RAMP = " .,:;-=+*xo#%@";
+  const BG = "#04050d";
+  const MONO = `"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace`;
+  const DISPLAY = `"Archivo Black", "Arial Black", Impact, sans-serif`;
+  const out = document.getElementById("out"), octx = out.getContext("2d");
   const replayBtn = document.getElementById("replay");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Línea de tiempo (segundos)
+  // Búferes de baja resolución: 1 píxel = 1 carácter
+  const mk = (opts) => { const c = document.createElement("canvas"); return [c, c.getContext("2d", opts)]; };
+  const [skyB, sctx] = mk();
+  const [fxB, ctx] = mk();
+  const [mixB, mctx] = mk({ willReadFrequently: true });
+  const [txtB, tctx] = mk({ willReadFrequently: true });
+  const FREEZE = new URLSearchParams(location.search).has("freeze");
+  const START = Math.max(0, parseFloat(new URLSearchParams(location.search).get("t")) || 0);
+
   const T = { assemble: 1.8, collapse: 3.7, launch: 4.3, explode: 5.4, morph: 6.3, moonIn: 7.3, moonDone: 8.2, text: 8.4 };
 
-  let W, H, S, dpr, hx, hy, mx, my, R, hs;
-  let stars = [], heart = [], burst = [], trail = [], moonTargets = [];
-  let moonImg, t0 = 0, last = 0, exploded = false, textStarted = false, rocket = null;
+  let W, H, S, dpr, FS, cw, chh, cols, rows, hx, hy, mx, my, R, hs, PS;
+  let stars = [], heart = [], burst = [], trail = [], moonImg, textLines;
+  let t0 = 0, last = 0, exploded = false, btnShown = false;
 
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -112,144 +75,129 @@
 
   function heartPt(t) {
     const s = Math.sin(t);
-    return {
-      x: 16 * s * s * s,
-      y: -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) - 2
-    };
+    return { x: 16 * s * s * s, y: -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) - 2 };
   }
 
-  // Corte de la luna creciente: dentro del círculo A y fuera del B
   const CUT = { dx: 0.42, dy: -0.22, r: 0.9 };
-  function inCrescent(u, v) {
-    if (u * u + v * v > 1) return false;
-    const a = u - CUT.dx, b = v - CUT.dy;
-    return a * a + b * b > CUT.r * CUT.r;
-  }
+  const inCrescent = (u, v) => u * u + v * v <= 1 && (u - CUT.dx) ** 2 + (v - CUT.dy) ** 2 > CUT.r * CUT.r;
 
   function layout() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = innerWidth; H = innerHeight; S = Math.min(W, H);
-    for (const c of [sky, fx]) { c.width = W * dpr; c.height = H * dpr; }
-    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    R = S * 0.15;
-    mx = W / 2; my = H * 0.36;
-    hx = W / 2; hy = H * 0.6;
-    hs = S * 0.011;
-    msg.style.top = (my + R + Math.max(S * 0.1, 40)) + "px";
+    out.width = W * dpr; out.height = H * dpr;
+    const targetCols = W < 520 ? 72 : W < 1000 ? 110 : 150;
+    octx.setTransform(1, 0, 0, 1, 0, 0);
+    octx.font = `100px ${MONO}`;
+    const ratio = octx.measureText("M").width / 100;
+    FS = Math.max(7, W / targetCols / ratio);
+    cw = FS * ratio; chh = FS * 1.1;
+    cols = Math.ceil(W / cw); rows = Math.ceil(H / chh);
+    for (const [c, g] of [[skyB, sctx], [fxB, ctx], [mixB, mctx], [txtB, tctx]]) {
+      c.width = cols; c.height = rows;
+      g.setTransform(1 / cw, 0, 0, 1 / chh, 0, 0); // dibujar en px de pantalla
+    }
+    PS = cw * 0.5;
+    R = S * 0.17;
+    mx = W / 2; my = H * 0.34;
+    hx = W / 2; hy = H * 0.58;
+    hs = S * 0.014;
     buildMoon();
-    stars = Array.from({ length: Math.round(W * H / 4200) }, () => ({
-      x: Math.random() * W, y: Math.random() * H * 0.92,
-      r: Math.random() < 0.1 ? rand(1.1, 1.6) : rand(0.3, 1),
-      a: rand(0.25, 0.9), sp: rand(0.6, 2.2), ph: rand(0, 6.28)
+    buildText();
+    stars = Array.from({ length: Math.round(cols * rows / 70) }, () => ({
+      x: Math.random() * W, y: Math.random() * H * 0.95,
+      a: rand(0.25, 0.95), sp: rand(0.6, 2.4), ph: rand(0, 6.28), big: Math.random() < 0.12
     }));
   }
 
   function buildMoon() {
     const size = Math.ceil(R * 2 + 4);
-    const c = document.createElement("canvas");
-    c.width = size * dpr; c.height = size * dpr;
-    const g = c.getContext("2d");
-    g.scale(dpr, dpr);
-    const cx = size / 2, cy = size / 2;
-    const grad = g.createRadialGradient(cx - R * 0.35, cy + R * 0.2, R * 0.1, cx, cy, R);
-    grad.addColorStop(0, "#fffaf0");
-    grad.addColorStop(0.7, "#f7efd2");
-    grad.addColorStop(1, "#e6d6a8");
+    const c = document.createElement("canvas"); c.width = c.height = size;
+    const g = c.getContext("2d"), cx = size / 2, cy = size / 2;
+    const grad = g.createRadialGradient(cx - R * 0.4, cy + R * 0.2, R * 0.05, cx, cy, R);
+    grad.addColorStop(0, "#fffaf0"); grad.addColorStop(0.65, "#f3e6bd"); grad.addColorStop(1, "#b9a676");
     g.fillStyle = grad;
     g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
-    // cráteres suaves
-    g.fillStyle = "rgba(200, 180, 140, 0.28)";
-    [[-0.55, 0.15, 0.12], [-0.3, 0.55, 0.09], [-0.7, -0.25, 0.07], [-0.05, 0.75, 0.06]].forEach(([u, v, r]) => {
+    g.fillStyle = "rgba(90, 70, 40, 0.45)";
+    [[-0.55, 0.15, 0.14], [-0.3, 0.58, 0.1], [-0.72, -0.28, 0.08], [-0.02, 0.8, 0.07]].forEach(([u, v, r]) => {
       g.beginPath(); g.arc(cx + u * R, cy + v * R, r * R, 0, Math.PI * 2); g.fill();
     });
     g.globalCompositeOperation = "destination-out";
+    g.fillStyle = "#000";
     g.beginPath(); g.arc(cx + CUT.dx * R, cy + CUT.dy * R, CUT.r * R, 0, Math.PI * 2); g.fill();
     moonImg = { c, size };
   }
 
-  function sampleCrescent() {
-    for (;;) {
-      const u = rand(-1, 1), v = rand(-1, 1);
-      if (inCrescent(u, v)) return { u, v };
-    }
+  // Texto rasterizado en grande para que se lea en caracteres
+  function buildText() {
+    const maxW = W * 0.9;
+    let size = chh * 9;
+    mctx.font = `${size}px ${DISPLAY}`;
+    let lines = [TEXT];
+    if (mctx.measureText(TEXT).width > maxW) lines = ["Te quiero", "mucho"];
+    const widest = Math.max(...lines.map(l => mctx.measureText(l).width));
+    if (widest > maxW) size *= maxW / widest;
+    size = Math.max(size, chh * 6);
+    mctx.font = `${size}px ${DISPLAY}`;
+    let y = my + R + Math.max(chh * 3, S * 0.07);
+    let idx = 0;
+    textLines = lines.map(line => {
+      const w = mctx.measureText(line).width;
+      let x = W / 2 - w / 2;
+      const letters = [...line].map(ch => {
+        const l = { ch, x, i: idx++ };
+        x += mctx.measureText(ch).width;
+        return l;
+      });
+      idx++; // pausa entre líneas
+      const ln = { y, letters };
+      y += size * 1.05;
+      return ln;
+    });
+    textLines.font = `${size}px ${DISPLAY}`;
   }
+
+  const sampleCrescent = () => { for (;;) { const u = rand(-1, 1), v = rand(-1, 1); if (inCrescent(u, v)) return { u, v }; } };
 
   function reset() {
     heart = Array.from({ length: 650 }, (_, i) => {
-      const t = rand(0, Math.PI * 2);
-      const p = heartPt(t);
+      const p = heartPt(rand(0, Math.PI * 2));
       const k = i % 3 === 0 ? Math.sqrt(Math.random()) : rand(0.82, 1.02);
       const ang = rand(0, Math.PI * 2), dist = rand(0.6, 1.2) * Math.max(W, H);
-      return {
-        ux: p.x * k, uy: p.y * k,
-        sx: Math.cos(ang) * dist, sy: Math.sin(ang) * dist,
-        delay: rand(0, 0.6), r: rand(0.8, 2.1),
-        hue: rand(338, 358), light: rand(58, 72), tw: rand(0, 6.28)
-      };
+      return { ux: p.x * k, uy: p.y * k, sx: Math.cos(ang) * dist, sy: Math.sin(ang) * dist,
+        delay: rand(0, 0.6), r: rand(0.8, 1.6), hue: rand(338, 358), light: rand(58, 72), tw: rand(0, 6.28) };
     });
-    burst = []; trail = []; rocket = null;
-    exploded = false; textStarted = false;
-    msg.innerHTML = "";
-    for (const ch of TEXT) {
-      const s = document.createElement("span");
-      s.textContent = ch;
-      s.setAttribute("aria-hidden", "true");
-      msg.appendChild(s);
-    }
+    burst = []; trail = []; exploded = false; btnShown = false;
     replayBtn.classList.remove("show");
-    ctx.clearRect(0, 0, W, H);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cols, rows); ctx.restore();
   }
 
   function explode() {
     exploded = true;
     const palette = [[345, 95, 66], [355, 100, 72], [20, 100, 70], [42, 100, 72], [320, 90, 75], [0, 0, 100]];
-    const N = 950;
+    const N = 900;
     for (let i = 0; i < N; i++) {
       let vx, vy;
       if (i < N * 0.45) {
-        const p = heartPt(rand(0, Math.PI * 2));
-        const k = S * 0.05 * rand(0.92, 1.05);
+        const p = heartPt(rand(0, Math.PI * 2)), k = S * 0.05 * rand(0.92, 1.05);
         vx = p.x * k; vy = p.y * k;
       } else {
         const a = rand(0, Math.PI * 2), sp = S * 0.95 * Math.sqrt(Math.random());
         vx = Math.cos(a) * sp; vy = Math.sin(a) * sp;
       }
-      const col = palette[(Math.random() * palette.length) | 0];
-      burst.push({
-        x: mx, y: my, vx, vy, col, r: rand(0.8, 2.2), tw: rand(0, 6.28),
-        target: sampleCrescent(), mdelay: rand(0, 0.35)
-      });
+      burst.push({ x: mx, y: my, vx, vy, col: palette[(Math.random() * palette.length) | 0],
+        r: rand(0.8, 1.6), tw: rand(0, 6.28), target: sampleCrescent(), mdelay: rand(0, 0.35) });
     }
   }
 
-  function drawSky(t) {
-    sctx.clearRect(0, 0, W, H);
-    for (const s of stars) {
-      const a = s.a * (0.55 + 0.45 * Math.sin(t * s.sp + s.ph));
-      sctx.globalAlpha = a;
-      sctx.fillStyle = "#fff";
-      sctx.beginPath(); sctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); sctx.fill();
-    }
-    sctx.globalAlpha = 1;
-    const ma = reduced ? 1 : clamp((t - T.moonIn) / (T.moonDone - T.moonIn));
-    if (ma > 0) {
-      const halo = sctx.createRadialGradient(mx, my, R * 0.4, mx, my, R * 3.2);
-      halo.addColorStop(0, `rgba(247, 239, 210, ${0.22 * ma})`);
-      halo.addColorStop(0.4, `rgba(255, 140, 180, ${0.07 * ma})`);
-      halo.addColorStop(1, "rgba(247, 239, 210, 0)");
-      sctx.fillStyle = halo;
-      sctx.fillRect(mx - R * 3.2, my - R * 3.2, R * 6.4, R * 6.4);
-      sctx.globalAlpha = ma;
-      sctx.drawImage(moonImg.c, mx - moonImg.size / 2, my - moonImg.size / 2, moonImg.size, moonImg.size);
-      sctx.globalAlpha = 1;
-    }
+  function dot(g, x, y, r, color, a) {
+    g.globalAlpha = clamp(a);
+    g.fillStyle = color;
+    g.beginPath(); g.arc(x, y, Math.max(r, cw * 0.35), 0, Math.PI * 2); g.fill();
   }
-
-  function dot(x, y, r, color, a) {
-    ctx.globalAlpha = a;
-    ctx.fillStyle = color;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  function glow(g, x, y, rad, stops) {
+    const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    stops.forEach(([o, c]) => gr.addColorStop(o, c));
+    g.globalAlpha = 1; g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
 
   function beat(t) {
@@ -257,132 +205,169 @@
     return Math.exp(-(((p - 0.08) / 0.05) ** 2)) + 0.6 * Math.exp(-(((p - 0.28) / 0.06) ** 2));
   }
 
-  function frame(now) {
-    const t = (now - t0) / 1000;
-    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
-    last = now;
+  function drawSky(t) {
+    sctx.save(); sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, cols, rows); sctx.restore();
+    for (const s of stars) {
+      const a = s.a * (0.45 + 0.55 * Math.sin(t * s.sp + s.ph));
+      dot(sctx, s.x, s.y, s.big ? cw * 0.5 : cw * 0.35, "#cfd8ff", a * (s.big ? 1.4 : 0.9));
+    }
+    const ma = reduced ? 1 : clamp((t - T.moonIn) / (T.moonDone - T.moonIn));
+    if (ma > 0) {
+      glow(sctx, mx, my, R * 2.4, [[0, `rgba(247,239,210,${0.06 * ma})`], [0.5, `rgba(255,120,170,${0.02 * ma})`], [1, "rgba(0,0,0,0)"]]);
+      sctx.globalAlpha = ma;
+      sctx.drawImage(moonImg.c, mx - moonImg.size / 2, my - moonImg.size / 2);
+    }
+    sctx.globalAlpha = 1;
+  }
 
-    drawSky(t);
-
-    // estela: desvanecer el cuadro anterior
+  function simulate(t, dt) {
     ctx.globalCompositeOperation = "destination-out";
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.globalAlpha = 1; ctx.fillStyle = "rgba(0,0,0,0.3)";
     ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = "lighter";
 
-    // 1) Corazón: se arma, late, se contrae
     if (t < T.launch) {
-      const scale = t > T.assemble ? 1 + 0.07 * beat(t - T.assemble) : 1;
-      const col = clamp((t - T.collapse) / (T.launch - T.collapse));
-      const c = easeIn(col);
+      const scale = t > T.assemble ? 1 + 0.08 * beat(t - T.assemble) : 1;
+      const col = clamp((t - T.collapse) / (T.launch - T.collapse)), c = easeIn(col);
       for (const p of heart) {
         const k = easeOut(clamp((t - p.delay) / (T.assemble - 0.6)));
-        let x = hx + lerp(p.sx, p.ux * hs * scale, k);
-        let y = hy + lerp(p.sy, p.uy * hs * scale, k);
+        let x = hx + lerp(p.sx, p.ux * hs * scale, k), y = hy + lerp(p.sy, p.uy * hs * scale, k);
         x = lerp(x, hx, c); y = lerp(y, hy, c);
-        const a = (0.55 + 0.45 * Math.sin(t * 3 + p.tw)) * (0.4 + 0.6 * k);
-        dot(x, y, p.r * (1 - c * 0.6), `hsl(${p.hue} 95% ${p.light}%)`, a);
+        const a = (0.55 + 0.45 * Math.sin(t * 3 + p.tw)) * (0.4 + 0.6 * k) * 0.9;
+        dot(ctx, x, y, p.r * PS * (1 - c * 0.5), `hsl(${p.hue} 95% ${p.light}%)`, a);
       }
-      // glow central al contraerse
-      if (col > 0) {
-        const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, S * 0.06 * (0.3 + c));
-        g.addColorStop(0, `rgba(255,230,240,${0.9 * c})`);
-        g.addColorStop(1, "rgba(255,92,138,0)");
-        ctx.globalAlpha = 1; ctx.fillStyle = g;
-        ctx.fillRect(hx - S * 0.08, hy - S * 0.08, S * 0.16, S * 0.16);
-      }
+      if (col > 0) glow(ctx, hx, hy, S * 0.07 * (0.3 + c), [[0, `rgba(255,230,240,${c})`], [1, "rgba(255,92,138,0)"]]);
     }
 
-    // 2) Cohete: la chispa sube hasta donde estará la luna
     if (t >= T.launch && t < T.explode) {
-      const u = (t - T.launch) / (T.explode - T.launch);
-      const k = 1 - Math.pow(1 - u, 2);
-      const x = hx + Math.sin(u * 14) * S * 0.006 * (1 - u);
-      const y = lerp(hy, my, k);
-      rocket = { x, y };
-      for (let i = 0; i < 6; i++) {
+      const u = (t - T.launch) / (T.explode - T.launch), k = 1 - Math.pow(1 - u, 2);
+      const x = hx + Math.sin(u * 14) * cw * 1.2 * (1 - u), y = lerp(hy, my, k);
+      for (let i = 0; i < 3; i++)
         trail.push({ x, y, vx: rand(-1, 1) * S * 0.05, vy: rand(0.2, 1) * S * 0.12, life: rand(0.35, 0.8), age: 0, hue: rand(10, 45) });
-      }
-      const g = ctx.createRadialGradient(x, y, 0, x, y, S * 0.025);
-      g.addColorStop(0, "rgba(255,250,235,1)");
-      g.addColorStop(0.4, "rgba(255,150,180,0.6)");
-      g.addColorStop(1, "rgba(255,92,138,0)");
-      ctx.globalAlpha = 1; ctx.fillStyle = g;
-      ctx.fillRect(x - S * 0.03, y - S * 0.03, S * 0.06, S * 0.06);
+      glow(ctx, x, y, cw * 2.2, [[0, "rgba(255,250,235,1)"], [0.5, "rgba(255,150,180,0.7)"], [1, "rgba(255,92,138,0)"]]);
     }
     for (let i = trail.length - 1; i >= 0; i--) {
       const p = trail[i];
       p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt;
       if (p.age > p.life) { trail.splice(i, 1); continue; }
-      dot(p.x, p.y, 1.3, `hsl(${p.hue} 100% 70%)`, 1 - p.age / p.life);
+      dot(ctx, p.x, p.y, cw * 0.4, `hsl(${p.hue} 100% 65%)`, 0.8 * (1 - p.age / p.life));
     }
 
-    // 3) Explosión y 4) transformación en luna
     if (t >= T.explode && !exploded) {
       explode();
-      const g = ctx.createRadialGradient(mx, my, 0, mx, my, S * 0.35);
-      g.addColorStop(0, "rgba(255,240,245,0.9)");
-      g.addColorStop(1, "rgba(255,92,138,0)");
-      ctx.globalAlpha = 1; ctx.fillStyle = g;
-      ctx.fillRect(mx - S * 0.35, my - S * 0.35, S * 0.7, S * 0.7);
+      glow(ctx, mx, my, S * 0.35, [[0, "rgba(255,240,245,0.9)"], [1, "rgba(255,92,138,0)"]]);
     }
     if (exploded && t < T.moonDone + 0.6) {
       const drag = Math.exp(-3 * dt);
       const fadeOut = 1 - clamp((t - T.moonIn - 0.3) / (T.moonDone + 0.5 - T.moonIn - 0.3));
       for (const p of burst) {
-        p.vx *= drag; p.vy *= drag;
-        p.vy += S * 0.06 * dt;
+        p.vx *= drag; p.vy *= drag; p.vy += S * 0.06 * dt;
         p.x += p.vx * dt; p.y += p.vy * dt;
         const m = easeInOut(clamp((t - T.morph - p.mdelay) / (T.moonIn - T.morph)));
-        const tx = mx + p.target.u * R, ty = my + p.target.v * R;
-        const x = lerp(p.x, tx, m), y = lerp(p.y, ty, m);
+        const x = lerp(p.x, mx + p.target.u * R, m), y = lerp(p.y, my + p.target.v * R, m);
         const [h, s, l] = p.col;
-        const hue = lerp(h, 46, m), sat = lerp(s, 70, m), lig = lerp(l, 88, m);
         const sparkle = 0.6 + 0.4 * Math.sin(t * 18 + p.tw);
         const life = m > 0 ? 1 : clamp(1.15 - (t - T.explode) * 0.18);
-        dot(x, y, p.r * lerp(1, 0.8, m), `hsl(${hue} ${sat}% ${lig}%)`, sparkle * life * fadeOut);
+        dot(ctx, x, y, p.r * PS * lerp(1, 0.8, m), `hsl(${lerp(h, 46, m)} ${lerp(s, 70, m)}% ${lerp(l, 85, m)}%)`, 0.8 * sparkle * life * fadeOut);
       }
     }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+  }
 
-    // 5) Texto letra por letra
-    if (t >= T.text && !textStarted) {
-      textStarted = true;
-      [...msg.children].forEach((s, i) => setTimeout(() => s.classList.add("on"), i * 130));
-      setTimeout(() => replayBtn.classList.add("show"), TEXT.length * 130 + 1600);
+  // Rojo = letra, verde = progreso de aparición (0..1)
+  function drawText(t) {
+    tctx.save(); tctx.setTransform(1, 0, 0, 1, 0, 0); tctx.clearRect(0, 0, cols, rows); tctx.restore();
+    tctx.font = textLines.font;
+    tctx.textBaseline = "top";
+    for (const ln of textLines) for (const l of ln.letters) {
+      const a = reduced ? 1 : clamp((t - T.text - l.i * 0.14) / 0.9);
+      if (a <= 0) continue;
+      tctx.fillStyle = `rgb(255,${Math.round(a * 255)},0)`;
+      tctx.fillText(l.ch, l.x, ln.y);
     }
+  }
 
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
+  // Convierte el búfer en caracteres de color
+  function render(t) {
+    mctx.save(); mctx.setTransform(1, 0, 0, 1, 0, 0);
+    mctx.clearRect(0, 0, cols, rows);
+    mctx.drawImage(skyB, 0, 0);
+    mctx.globalCompositeOperation = "lighter";
+    mctx.drawImage(fxB, 0, 0);
+    mctx.restore();
+    drawText(t);
+
+    const d = mctx.getImageData(0, 0, cols, rows).data;
+    const td = tctx.getImageData(0, 0, cols, rows).data;
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    octx.fillStyle = BG; octx.fillRect(0, 0, W, H);
+    octx.font = `${FS}px ${MONO}`;
+    octx.textBaseline = "top";
+    const n = RAMP.length - 1;
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const i = (y * cols + x) * 4, a = d[i + 3] / 255;
+      const cov = td[i + 3] / 255;
+      if (cov > 0.35) {
+        const prog = td[i + 1] / 255;
+        if (prog >= 1) {
+          octx.fillStyle = "#ffc2d6";
+          octx.fillText(cov > 0.75 ? "@" : "#", x * cw, y * chh);
+          continue;
+        }
+        if (Math.random() < 0.25 + 0.75 * prog) {
+          octx.fillStyle = `rgba(255,140,180,${0.35 + 0.65 * prog})`;
+          octx.fillText(RAMP[1 + (Math.random() * (RAMP.length - 1) | 0)], x * cw, y * chh);
+          continue;
+        }
+      }
+      if (a < 0.04) continue;
+      // brillo efectivo sobre fondo negro = color * alfa
+      const r = d[i] * a, g = d[i + 1] * a, b = d[i + 2] * a;
+      const mxc = Math.max(r, g, b), lum = mxc / 255;
+      if (lum < 0.07) continue;
+      const k = (255 / Math.max(mxc, 1)) * (0.45 + 0.55 * lum);
+      octx.fillStyle = `rgb(${r * k | 0},${g * k | 0},${b * k | 0})`;
+      octx.fillText(RAMP[Math.max(1, Math.round(lum * n))], x * cw, y * chh);
+    }
+  }
+
+  function frame(now) {
+    const t = FREEZE ? START : (now - t0) / 1000;
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    last = now;
+    drawSky(t);
+    if (!reduced) simulate(t, dt);
+    render(t);
+    if (!btnShown && t > T.text + TEXT.length * 0.14 + 1.8) { btnShown = true; replayBtn.classList.add("show"); }
     requestAnimationFrame(frame);
   }
 
   function start() {
     reset();
-    if (reduced) {
-      [...msg.children].forEach(s => s.classList.add("on"));
-      replayBtn.classList.add("show");
-      t0 = performance.now() - (T.moonDone + 1) * 1000;
-      exploded = true; textStarted = true;
-    } else {
-      t0 = performance.now();
-    }
-    last = t0;
+    t0 = performance.now() - (reduced ? 60000 : START * 1000);
+    last = performance.now();
   }
 
-  let lastW = 0;
+  let lastW = 0, raf = 0;
   addEventListener("resize", () => {
-    const wChanged = Math.abs(innerWidth - lastW) > 40;
-    layout();
-    lastW = innerWidth;
-    if (wChanged && !textStarted) start();
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      const t = (performance.now() - t0) / 1000;
+      layout();
+      if (Math.abs(innerWidth - lastW) > 40 && t < T.text) start();
+      lastW = innerWidth;
+    });
   });
-
   replayBtn.addEventListener("click", start);
 
-  layout(); lastW = innerWidth;
-  const go = () => { start(); requestAnimationFrame(frame); };
-  (document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1200))]) : Promise.resolve()).then(go);
+  const loads = document.fonts
+    ? Promise.all([document.fonts.load(`40px "JetBrains Mono"`), document.fonts.load(`40px "Archivo Black"`, TEXT)]).catch(() => {})
+    : Promise.resolve();
+  Promise.race([loads, new Promise(r => setTimeout(r, 2000))]).then(() => {
+    layout(); lastW = innerWidth;
+    start();
+    requestAnimationFrame(frame);
+  });
 })();
 </script>
 </body>
